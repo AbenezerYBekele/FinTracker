@@ -1,29 +1,30 @@
-import { View, Text } from "react-native";
-import { styles } from "../assets/style/home.styles";
-import { COLORS } from "../assets/constants/colors";
+import { Text, View } from "react-native";
+import { COLORS } from "../constants/colors";
+import { formatCurrency } from "../lib/money";
+import { styles } from "../styles/home.styles";
 
-export const BalanceCard = ({ summary }) => {
+export function BalanceCard({ summary }) {
     return (
         <View style={styles.balanceCard}>
             <Text style={styles.balanceTitle}>Total Balance</Text>
-            <Text style={styles.balanceAmount}>
-                ${parseFloat(summary.balance).toFixed(2)}
+            <Text style={styles.balanceAmount} testID="balance-total">
+                {formatCurrency(summary.balance)}
             </Text>
             <View style={styles.balanceStats}>
                 <View style={styles.balanceStatItem}>
                     <Text style={styles.balanceStatLabel}>Income</Text>
-                    <Text style={[styles.balanceStatAmount, { color: COLORS.income }]}>
-                        +${parseFloat(summary.income).toFixed(2)}
+                    <Text style={[styles.balanceStatAmount, { color: COLORS.income }]} testID="balance-income">
+                        +{formatCurrency(summary.income)}
                     </Text>
                 </View>
                 <View style={[styles.balanceStatItem, styles.statDivider]} />
                 <View style={styles.balanceStatItem}>
                     <Text style={styles.balanceStatLabel}>Expenses</Text>
-                    <Text style={[styles.balanceStatAmount, { color: COLORS.expense }]}>
-                        -${Math.abs(parseFloat(summary.expense)).toFixed(2)}
+                    <Text style={[styles.balanceStatAmount, { color: COLORS.expense }]} testID="balance-expenses">
+                        -{formatCurrency(Math.abs(summary.expenses))}
                     </Text>
                 </View>
             </View>
         </View>
     );
-};
+}

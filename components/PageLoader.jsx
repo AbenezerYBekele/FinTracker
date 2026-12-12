@@ -1,12 +1,11 @@
-import {View, ActivityIndicator} from "react-native";
-import {styles} from "../assets/style/home.styles";
-import { COLORS } from "../assets/constants/colors";
+import { ActivityIndicator, View } from "react-native";
+import { COLORS } from "../constants/colors";
+import { styles } from "../styles/home.styles";
 
-const PageLoader = () => {
+export default function PageLoader() {
     return (
-        <View style = {styles.loadingContainer}>
-            <ActivityIndicator size = "large" color = {COLORS.primary} />
+        <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color={COLORS.primary} />
         </View>
     );
-};
-export default PageLoader;
+}

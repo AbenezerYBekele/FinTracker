@@ -159,4 +159,20 @@ export const styles = StyleSheet.create({
         alignItems: "center",
         justifyContent: "center",
     },
+    reviewNotice: {
+        flexDirection: "row",
+        alignItems: "center",
+        backgroundColor: COLORS.white,
+        borderColor: COLORS.border,
+        borderWidth: 1,
+        borderRadius: 12,
+        padding: 12,
+        marginHorizontal: 16,
+        marginTop: 16,
+    },
+    reviewNoticeText: {
+        flex: 1,
+        marginLeft: 8,
+        color: COLORS.text,
+    },
 });

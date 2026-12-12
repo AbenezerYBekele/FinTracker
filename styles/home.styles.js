@@ -72,7 +72,7 @@ export const styles = StyleSheet.create({
         fontWeight: "bold",
         color: COLORS.text,
     },
-    Button: {
+    iconButton: {
         backgroundColor: COLORS.primary,
         paddingHorizontal: 10,
         paddingVertical: 10,
@@ -276,5 +276,24 @@ export const styles = StyleSheet.create({
     },
     transactionsListContent: {
         paddingBottom: 20,
+    },
+    errorBanner: {
+        backgroundColor: "#FDECEA",
+        borderRadius: 12,
+        padding: 12,
+        marginHorizontal: 20,
+        marginBottom: 12,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+    },
+    errorBannerText: {
+        color: COLORS.expense,
+        flex: 1,
+        marginRight: 12,
+    },
+    errorBannerAction: {
+        color: COLORS.primary,
+        fontWeight: "600",
     },
 });

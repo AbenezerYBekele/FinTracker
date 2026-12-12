@@ -1,20 +1,17 @@
-
-import { Slot } from "expo-router";
 import { ClerkProvider } from "@clerk/clerk-expo";
 import { tokenCache } from "@clerk/clerk-expo/token-cache";
+import { Slot } from "expo-router";
+import { config } from "../lib/config";
 
-const CLERK_PUBLISHABLE_KEY = "pk_test_Y2FzdWFsLXR1cnRsZS0zNC5jbGVyay5hY2NvdW50cy5kZXYk";
+if (!config.clerkPublishableKey) {
+    throw new Error(
+        "Missing EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY. Copy .env.example to .env.local and add your Clerk key."
+    );
+}
 
 export default function RootLayout() {
-    if (!CLERK_PUBLISHABLE_KEY) {
-        throw new Error("Missing Clerk Publishable Key. Please set the CLERK_PUBLISHABLE_KEY variable.");
-    }
-
     return (
-        <ClerkProvider
-            publishableKey={CLERK_PUBLISHABLE_KEY}
-            tokenCache={tokenCache}
-        >
+        <ClerkProvider publishableKey={config.clerkPublishableKey} tokenCache={tokenCache}>
             <Slot />
         </ClerkProvider>
     );

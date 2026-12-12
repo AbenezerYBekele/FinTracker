@@ -1,195 +1,183 @@
-import { View, Text, TouchableOpacity, TextInput, ActivityIndicator, Alert } from 'react-native';
-import { useRouter } from "expo-router";
-import { useUser } from "@clerk/clerk-expo";
-import { useState } from 'react';
-import { styles } from "../../assets/style/create.styles";
+import { useAuth, useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
-import { COLORS } from "../../assets/constants/colors";
-import { API_URL } from"../../assets/constants/API";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { CATEGORIES } from "../../constants/categories";
+import { COLORS } from "../../constants/colors";
+import { parseAmount, toSignedAmount } from "../../lib/money";
+import { validateTransaction } from "../../lib/validation";
+import { createTransaction } from "../../services/transactions";
+import { styles } from "../../styles/create.styles";
 
-
-const CATEGORIES = [
-    { id: "food", name: "Food & Drinks", icon: "fast-food" },
-    { id: "shopping", name: "Shopping", icon: "cart" },
-    { id: "transportation", name: "Transportation", icon: "car" },
-    { id: "entertainment", name: "Entertainment", icon: "film" },
-    { id: "bills", name: "Bills", icon: "receipt" },
-    { id: "income", name: "Income", icon: "cash" },
-    { id: "other", name: "Other", icon: "ellipsis-horizontal" },
-];
-
-const CreateScreen = () => {
+/**
+ * Add a transaction by hand, or review one pre-filled from a scanned receipt
+ * (the scan screen passes title/amount/type/category as route params).
+ * Nothing from the AI is saved until the user taps Save here.
+ */
+export default function CreateTransactionScreen() {
     const router = useRouter();
     const { user } = useUser();
-    const [title, setTitle] = useState("");
-    const [amount, setAmount] = useState("");
-    const [selectedCategory, setSelectedCategory] = useState("");
-    const [isExpense, setIsExpense] = useState(true);
-    const [isLoading, setIsLoading] = useState(false);
+    const { getToken } = useAuth();
+    const params = useLocalSearchParams();
+    const isReview = params.source === "receipt";
 
-    const handleCreate = async () => {
-        console.log("Submitting transaction...");
+    const [title, setTitle] = useState(params.title ?? "");
+    const [amount, setAmount] = useState(params.amount ?? "");
+    const [category, setCategory] = useState(params.category ?? "");
+    const [type, setType] = useState(params.type === "income" ? "income" : "expense");
+    const [isSaving, setIsSaving] = useState(false);
 
-        if (!title.trim()) return Alert.alert("Error", "Please enter a transaction title");
-        if (!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
-            Alert.alert("Error", "Please enter a valid amount");
+    const goHome = () => (router.canDismiss() ? router.dismissAll() : router.replace("/"));
+
+    const handleSave = async () => {
+        const errors = validateTransaction({ title, amount, category, type });
+        const firstError = Object.values(errors)[0];
+        if (firstError) {
+            Alert.alert("Check your transaction", firstError);
             return;
         }
-        if (!selectedCategory) return Alert.alert("Error", "Please select a category");
 
-        setIsLoading(true);
+        setIsSaving(true);
         try {
-            const formattedAmount = isExpense
-                ? -Math.abs(parseFloat(amount))
-                : Math.abs(parseFloat(amount));
-
-            const payload = {
-                user_id: user.id,
-                title,
-                amount: formattedAmount,
-                category: selectedCategory,
-                type: isExpense ? "expense" : "income",
-            };
-
-            console.log("Sending payload:", payload);
-
-            const response = await fetch(`${API_URL}/transactions`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
+            await createTransaction(
+                {
+                    user_id: user.id,
+                    title: title.trim(),
+                    amount: toSignedAmount(parseAmount(amount), type),
+                    category,
+                    type,
                 },
-                body: JSON.stringify(payload),
-            });
-
-            if (!response.ok) {
-                const text = await response.text();
-                console.log("Raw error response:", text);
-                throw new Error("Failed to create transaction");
-            }
-
-            Alert.alert("Success", "Transaction created successfully");
-            router.back();
-
-        } catch (error) {
-            Alert.alert("Error", error.message || "Failed to create transaction");
+                getToken
+            );
+            goHome();
+        } catch (err) {
+            Alert.alert("Could not save", err.message);
         } finally {
-            setIsLoading(false);
+            setIsSaving(false);
         }
     };
 
     return (
         <View style={styles.container}>
             <View style={styles.header}>
-                <Text style={styles.headerTitle}>New Transaction</Text>
                 <TouchableOpacity
-                    style={[styles.saveButtonContainer, isLoading && styles.saveButtonDisabled]}
-                    onPress={handleCreate}
-                    disabled={isLoading}
+                    style={styles.backButton}
+                    onPress={() => router.back()}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
                 >
-                    <Text style={styles.saveButton}>{isLoading ? "Saving..." : "Save"}</Text>
-                    {!isLoading && <Ionicons name="checkmark" size={18} color={COLORS.primary} />}
+                    <Ionicons name="arrow-back" size={24} color={COLORS.text} />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>{isReview ? "Review Receipt" : "New Transaction"}</Text>
+                <TouchableOpacity
+                    style={[styles.saveButtonContainer, isSaving && styles.saveButtonDisabled]}
+                    onPress={handleSave}
+                    disabled={isSaving}
+                    accessibilityRole="button"
+                >
+                    <Text style={styles.saveButton}>{isSaving ? "Saving..." : "Save"}</Text>
+                    {!isSaving && <Ionicons name="checkmark" size={18} color={COLORS.primary} />}
                 </TouchableOpacity>
             </View>
 
-            <View style={styles.card}>
-
-                <View style={styles.typeSelector}>
-                    <TouchableOpacity
-                        style={[styles.typeButton, isExpense && styles.typeButtonActive]}
-                        onPress={() => setIsExpense(true)}
-                    >
-                        <Ionicons
-                            name="arrow-down-circle"
-                            size={22}
-                            color={isExpense ? COLORS.white : COLORS.expense}
-                            style={styles.typeIcon}
-                        />
-                        <Text style={[styles.typeButtonText, isExpense && styles.typeButtonTextActive]}>
-                            Expense
+            <ScrollView keyboardShouldPersistTaps="handled">
+                {isReview ? (
+                    <View style={styles.reviewNotice}>
+                        <Ionicons name="sparkles-outline" size={18} color={COLORS.primary} />
+                        <Text style={styles.reviewNoticeText}>
+                            These details were read from your receipt. Check them before saving.
                         </Text>
-                    </TouchableOpacity>
+                    </View>
+                ) : null}
 
-                    <TouchableOpacity
-                        style={[styles.typeButton, !isExpense && styles.typeButtonActive]}
-                        onPress={() => setIsExpense(false)}
-                    >
-                        <Ionicons
-                            name="arrow-up-circle"
-                            size={22}
-                            color={!isExpense ? COLORS.white : COLORS.income}
-                            style={styles.typeIcon}
+                <View style={styles.card}>
+                    <View style={styles.typeSelector}>
+                        {[
+                            { value: "expense", label: "Expense", icon: "arrow-down-circle", color: COLORS.expense },
+                            { value: "income", label: "Income", icon: "arrow-up-circle", color: COLORS.income },
+                        ].map((option) => {
+                            const active = type === option.value;
+                            return (
+                                <TouchableOpacity
+                                    key={option.value}
+                                    style={[styles.typeButton, active && styles.typeButtonActive]}
+                                    onPress={() => setType(option.value)}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: active }}
+                                >
+                                    <Ionicons
+                                        name={option.icon}
+                                        size={22}
+                                        color={active ? COLORS.white : option.color}
+                                        style={styles.typeIcon}
+                                    />
+                                    <Text style={[styles.typeButtonText, active && styles.typeButtonTextActive]}>
+                                        {option.label}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
+
+                    <View style={styles.amountContainer}>
+                        <Text style={styles.currencySymbol}>$</Text>
+                        <TextInput
+                            style={styles.amountInput}
+                            placeholder="0.00"
+                            placeholderTextColor={COLORS.textLight}
+                            value={amount}
+                            onChangeText={setAmount}
+                            keyboardType="decimal-pad"
+                            accessibilityLabel="Amount"
                         />
-                        <Text style={[styles.typeButtonText, !isExpense && styles.typeButtonTextActive]}>
-                            Income
-                        </Text>
-                    </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.inputContainer}>
+                        <Ionicons name="create-outline" size={22} color={COLORS.textLight} style={styles.inputIcon} />
+                        <TextInput
+                            style={styles.input}
+                            placeholder="Transaction Title"
+                            placeholderTextColor={COLORS.textLight}
+                            value={title}
+                            onChangeText={setTitle}
+                            maxLength={100}
+                            accessibilityLabel="Title"
+                        />
+                    </View>
+
+                    <View style={styles.categoryGrid}>
+                        {CATEGORIES.map((item) => {
+                            const active = category === item.id;
+                            return (
+                                <TouchableOpacity
+                                    key={item.id}
+                                    style={[styles.categoryButton, active && styles.categoryButtonActive]}
+                                    onPress={() => setCategory(item.id)}
+                                    accessibilityRole="radio"
+                                    accessibilityState={{ selected: active }}
+                                >
+                                    <Ionicons
+                                        name={item.icon}
+                                        size={20}
+                                        color={active ? COLORS.white : COLORS.text}
+                                        style={styles.categoryIcon}
+                                    />
+                                    <Text style={[styles.categoryButtonText, active && styles.categoryButtonTextActive]}>
+                                        {item.name}
+                                    </Text>
+                                </TouchableOpacity>
+                            );
+                        })}
+                    </View>
                 </View>
+            </ScrollView>
 
-
-                <View style={styles.amountContainer}>
-                    <Text style={styles.currencySymbol}>$</Text>
-                    <TextInput
-                        style={styles.amountInput}
-                        placeholder="0.00"
-                        placeholderTextColor={COLORS.textLight}
-                        value={amount}
-                        onChangeText={setAmount}
-                        keyboardType="numeric"
-                    />
-                </View>
-
-                <View style={styles.inputContainer}>
-                    <Ionicons
-                        name="create-outline"
-                        size={22}
-                        color={COLORS.textLight}
-                        style={styles.inputIcon}
-                    />
-                    <TextInput
-                        style={styles.input}
-                        placeholder="Transaction Title"
-                        placeholderTextColor={COLORS.textLight}
-                        value={title}
-                        onChangeText={setTitle}
-                    />
-                </View>
-
-                <View style={styles.categoryGrid}>
-                    {CATEGORIES.map((category) => (
-                        <TouchableOpacity
-                            key={category.id}
-                            style={[
-                                styles.categoryButton,
-                                selectedCategory === category.id && styles.categoryButtonActive,
-                            ]}
-                            onPress={() => setSelectedCategory(category.id)}
-                        >
-                            <Ionicons
-                                name={category.icon}
-                                size={20}
-                                color={selectedCategory === category.id ? COLORS.white : COLORS.text}
-                                style={styles.categoryIcon}
-                            />
-                            <Text
-                                style={[
-                                    styles.categoryButtonText,
-                                    selectedCategory === category.id && styles.categoryButtonTextActive,
-                                ]}
-                            >
-                                {category.name}
-                            </Text>
-                        </TouchableOpacity>
-                    ))}
-                </View>
-            </View>
-
-        {isLoading && (
+            {isSaving && (
                 <View style={styles.loadingContainer}>
                     <ActivityIndicator size="large" color={COLORS.primary} />
                 </View>
             )}
         </View>
     );
-};
-
-export default CreateScreen;
+}
