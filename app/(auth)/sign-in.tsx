@@ -5,9 +5,10 @@ import { Text, TouchableOpacity, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { AuthButton } from "../../components/AuthButton";
 import { AuthInput } from "../../components/AuthInput";
-import { clerkErrorMessage } from "../../lib/clerkErrors";
+import { COLORS } from "../../constants/colors";
+import { errorMessage } from "../../lib/errors";
 import { isValidEmail } from "../../lib/validation";
-import { COLORS, styles } from "../../styles/auth.styles";
+import { styles } from "../../styles/auth.styles";
 
 export default function SignInScreen() {
     const { signIn, setActive, isLoaded } = useSignIn();
@@ -38,7 +39,7 @@ export default function SignInScreen() {
                 setError("This account needs an extra verification step that the app doesn't support yet.");
             }
         } catch (err) {
-            setError(clerkErrorMessage(err));
+            setError(errorMessage(err));
         } finally {
             setLoading(false);
         }

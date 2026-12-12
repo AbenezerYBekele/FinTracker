@@ -1,6 +1,7 @@
 import { CATEGORY_IDS } from "../constants/categories";
 import { config } from "../lib/config";
 import { parseReceiptResponse } from "../lib/receiptParser";
+import type { ReceiptScanResult, TokenProvider } from "../types/models";
 import { apiRequest } from "./apiClient";
 
 export const GEMINI_MODEL = "gemini-2.5-flash";
@@ -13,6 +14,10 @@ Return JSON with:
 - category: one of ${CATEGORY_IDS.join(", ")}
 If a value cannot be read, use an empty string (or 0 for amount).`;
 
+interface GeminiResponse {
+    candidates?: { content?: { parts?: { text?: string }[] } }[];
+}
+
 const RESPONSE_SCHEMA = {
     type: "OBJECT",
     properties: {
@@ -24,8 +29,8 @@ const RESPONSE_SCHEMA = {
     required: ["title", "amount", "type", "category"],
 };
 
-async function scanViaBackend(base64Image, getToken) {
-    const data = await apiRequest(config.receiptScanUrl, {
+async function scanViaBackend(base64Image: string, getToken?: TokenProvider): Promise<ReceiptScanResult> {
+    const data = await apiRequest<unknown>(config.receiptScanUrl, {
         method: "POST",
         body: { image: base64Image, mimeType: "image/jpeg" },
         getToken,
@@ -33,7 +38,7 @@ async function scanViaBackend(base64Image, getToken) {
     return parseReceiptResponse(typeof data === "string" ? data : JSON.stringify(data));
 }
 
-async function scanViaGemini(base64Image) {
+async function scanViaGemini(base64Image: string): Promise<ReceiptScanResult> {
     const response = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,
         {
@@ -64,7 +69,7 @@ async function scanViaGemini(base64Image) {
         throw new Error(`Receipt scan failed (${response.status}). Please try again.`);
     }
 
-    const data = await response.json();
+    const data = (await response.json()) as GeminiResponse;
     const text = data?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
     return parseReceiptResponse(text);
 }
@@ -75,7 +80,10 @@ async function scanViaGemini(base64Image) {
  * In production the image goes to our own backend (EXPO_PUBLIC_RECEIPT_SCAN_URL),
  * which holds the Gemini key. Calling Gemini directly is a development fallback.
  */
-export async function scanReceipt(base64Image, { getToken } = {}) {
+export async function scanReceipt(
+    base64Image: string,
+    { getToken }: { getToken?: TokenProvider } = {}
+): Promise<ReceiptScanResult> {
     if (config.receiptScanUrl) return scanViaBackend(base64Image, getToken);
     if (config.geminiApiKey) return scanViaGemini(base64Image);
     throw new Error(

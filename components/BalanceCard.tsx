@@ -2,8 +2,9 @@ import { Text, View } from "react-native";
 import { COLORS } from "../constants/colors";
 import { formatCurrency } from "../lib/money";
 import { styles } from "../styles/home.styles";
+import type { Summary } from "../types/models";
 
-export function BalanceCard({ summary }) {
+export function BalanceCard({ summary }: { summary: Partial<Summary> }) {
     return (
         <View style={styles.balanceCard}>
             <Text style={styles.balanceTitle}>Total Balance</Text>
@@ -21,7 +22,7 @@ export function BalanceCard({ summary }) {
                 <View style={styles.balanceStatItem}>
                     <Text style={styles.balanceStatLabel}>Expenses</Text>
                     <Text style={[styles.balanceStatAmount, { color: COLORS.expense }]} testID="balance-expenses">
-                        -{formatCurrency(Math.abs(summary.expenses))}
+                        -{formatCurrency(Math.abs(summary.expenses ?? 0))}
                     </Text>
                 </View>
             </View>

@@ -1,11 +1,20 @@
 import { config } from "../lib/config";
+import type { TokenProvider } from "../types/models";
 
 export class ApiError extends Error {
-    constructor(message, status) {
+    readonly status: number;
+
+    constructor(message: string, status: number) {
         super(message);
         this.name = "ApiError";
         this.status = status;
     }
+}
+
+export interface RequestOptions {
+    method?: "GET" | "POST" | "PUT" | "DELETE";
+    body?: unknown;
+    getToken?: TokenProvider;
 }
 
 /**
@@ -16,14 +25,17 @@ export class ApiError extends Error {
  *  - turns non-2xx responses into ApiError with a readable message
  *  - parses JSON bodies
  */
-export async function apiRequest(path, { method = "GET", body, getToken } = {}) {
-    const headers = { Accept: "application/json" };
+export async function apiRequest<T = unknown>(
+    path: string,
+    { method = "GET", body, getToken }: RequestOptions = {}
+): Promise<T> {
+    const headers: Record<string, string> = { Accept: "application/json" };
     if (body !== undefined) headers["Content-Type"] = "application/json";
 
     const token = getToken ? await getToken() : null;
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    let response;
+    let response: Response;
     try {
         const url = /^https?:\/\//.test(path) ? path : `${config.apiUrl}${path}`;
         response = await fetch(url, {
@@ -36,7 +48,7 @@ export async function apiRequest(path, { method = "GET", body, getToken } = {}) 
     }
 
     const text = await response.text();
-    let data = null;
+    let data: unknown = null;
     if (text) {
         try {
             data = JSON.parse(text);
@@ -46,9 +58,10 @@ export async function apiRequest(path, { method = "GET", body, getToken } = {}) 
     }
 
     if (!response.ok) {
-        const serverMessage = data && typeof data === "object" ? data.message || data.error : null;
+        const payload = data && typeof data === "object" ? (data as { message?: string; error?: string }) : null;
+        const serverMessage = payload?.message || payload?.error;
         throw new ApiError(serverMessage || `Request failed (${response.status})`, response.status);
     }
 
-    return data;
+    return data as T;
 }

@@ -1,7 +1,9 @@
-import { apiRequest } from "../apiClient";
+import * as client from "../apiClient";
 import { fetchSummary, fetchTransactions, normalizeSummary } from "../transactions";
 
 jest.mock("../apiClient", () => ({ apiRequest: jest.fn() }));
+
+const apiRequest = jest.mocked(client.apiRequest);
 
 describe("normalizeSummary", () => {
     it("accepts either `expense` or `expenses` from the API", () => {

@@ -1,11 +1,13 @@
 import { useAuth } from "@clerk/clerk-expo";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { errorMessage } from "../lib/errors";
 import {
     deleteTransaction,
     fetchSummary,
     fetchTransactions,
     normalizeSummary,
 } from "../services/transactions";
+import type { Summary, Transaction } from "../types/models";
 
 const EMPTY_SUMMARY = normalizeSummary({});
 
@@ -16,7 +18,7 @@ const EMPTY_SUMMARY = normalizeSummary({});
  * (pull-to-refresh, returning to the screen) keeps the current list on screen
  * instead of flashing a full-page spinner.
  */
-export function useTransactions(userId) {
+export function useTransactions(userId: string | null | undefined) {
     const { getToken } = useAuth();
     // Keep the latest getToken without making loadData change identity.
     const getTokenRef = useRef(getToken);
@@ -24,10 +26,10 @@ export function useTransactions(userId) {
         getTokenRef.current = getToken;
     }, [getToken]);
 
-    const [transactions, setTransactions] = useState([]);
-    const [summary, setSummary] = useState(EMPTY_SUMMARY);
+    const [transactions, setTransactions] = useState<Transaction[]>([]);
+    const [summary, setSummary] = useState<Summary>(EMPTY_SUMMARY);
     const [isLoading, setIsLoading] = useState(true);
-    const [error, setError] = useState(null);
+    const [error, setError] = useState<string | null>(null);
 
     const loadData = useCallback(async () => {
         if (!userId) return;
@@ -41,7 +43,7 @@ export function useTransactions(userId) {
             setSummary(nextSummary);
             setError(null);
         } catch (err) {
-            setError(err.message || "Something went wrong loading your transactions.");
+            setError(errorMessage(err, "Something went wrong loading your transactions."));
         } finally {
             setIsLoading(false);
         }
@@ -49,7 +51,7 @@ export function useTransactions(userId) {
 
     /** Deletes a transaction. Throws on failure so the caller can tell the user. */
     const removeTransaction = useCallback(
-        async (id) => {
+        async (id: Transaction["id"]) => {
             await deleteTransaction(id, () => getTokenRef.current());
             setTransactions((current) => current.filter((transaction) => transaction.id !== id));
             await loadData(); // refresh the summary totals

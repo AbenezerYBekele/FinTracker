@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react-native";
-import { deleteTransaction, fetchSummary, fetchTransactions } from "../../services/transactions";
+import * as service from "../../services/transactions";
+import type { Transaction } from "../../types/models";
 import { useTransactions } from "../useTransactions";
 
 const mockGetToken = jest.fn().mockResolvedValue("token");
@@ -11,9 +12,13 @@ jest.mock("../../services/transactions", () => ({
     deleteTransaction: jest.fn(),
 }));
 
-const transactions = [
-    { id: 1, title: "Salary", amount: 1000, type: "income" },
-    { id: 2, title: "Rent", amount: -800, type: "expense" },
+const fetchTransactions = jest.mocked(service.fetchTransactions);
+const fetchSummary = jest.mocked(service.fetchSummary);
+const deleteTransaction = jest.mocked(service.deleteTransaction);
+
+const transactions: Transaction[] = [
+    { id: 1, user_id: "user_1", title: "Salary", amount: 1000, type: "income", category: "income" },
+    { id: 2, user_id: "user_1", title: "Rent", amount: -800, type: "expense", category: "bills" },
 ];
 
 beforeEach(() => {
@@ -41,7 +46,7 @@ describe("useTransactions", () => {
         await act(() => result.current.loadData());
 
         const tokenProvider = fetchTransactions.mock.calls[0][1];
-        await expect(tokenProvider()).resolves.toBe("token");
+        await expect(tokenProvider?.()).resolves.toBe("token");
     });
 
     it("does nothing without a user id", async () => {

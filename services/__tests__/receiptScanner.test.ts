@@ -1,5 +1,5 @@
 import { config } from "../../lib/config";
-import { apiRequest } from "../apiClient";
+import * as client from "../apiClient";
 import { scanReceipt } from "../receiptScanner";
 
 jest.mock("../../lib/config", () => ({
@@ -7,10 +7,14 @@ jest.mock("../../lib/config", () => ({
 }));
 jest.mock("../apiClient", () => ({ apiRequest: jest.fn() }));
 
+const apiRequest = jest.mocked(client.apiRequest);
+
+const originalFetch = global.fetch;
+
 afterEach(() => {
     config.receiptScanUrl = "";
     config.geminiApiKey = "";
-    delete global.fetch;
+    global.fetch = originalFetch;
 });
 
 describe("scanReceipt", () => {
@@ -37,17 +41,18 @@ describe("scanReceipt", () => {
 
     it("calls Gemini with the key in a header (not the URL) and a JSON schema", async () => {
         config.geminiApiKey = "dev-key";
-        global.fetch = jest.fn().mockResolvedValue({
+        const fetchMock = jest.fn().mockResolvedValue({
             ok: true,
             json: () =>
                 Promise.resolve({
                     candidates: [{ content: { parts: [{ text: '{"title":"Cafe","amount":5,"type":"expense","category":"food"}' }] } }],
                 }),
         });
+        global.fetch = fetchMock;
 
         const result = await scanReceipt("abc");
 
-        const [url, options] = global.fetch.mock.calls[0];
+        const [url, options] = fetchMock.mock.calls[0];
         expect(url).not.toContain("dev-key");
         expect(options.headers["x-goog-api-key"]).toBe("dev-key");
         expect(JSON.parse(options.body).generationConfig.responseMimeType).toBe("application/json");
