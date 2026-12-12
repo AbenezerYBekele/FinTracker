@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/AbenezerYBekele/FinTracker/actions/workflows/ci.yml/badge.svg)](https://github.com/AbenezerYBekele/FinTracker/actions/workflows/ci.yml)
 
-A cross-platform personal finance app built with **React Native + Expo**. Track income and expenses, see your balance at a glance, and add transactions by **photographing a receipt**: Google Gemini reads the merchant, total and category, and you confirm before anything is saved.
+A cross-platform personal finance app built with **React Native, Expo and TypeScript**. Track income and expenses, see your balance at a glance, and add transactions by **photographing a receipt**: Google Gemini reads the merchant, total and category, and you confirm before anything is saved.
 
 <p align="center">
   <img src="https://github.com/user-attachments/assets/f75c34e6-2bcf-4c64-af1a-c9419046599a" alt="Dashboard" width="160"/>
@@ -41,6 +41,7 @@ flowchart LR
 | `hooks/` | Screen state: loading, errors, refresh (`useTransactions`) and on-device receipt photos (`useReceipts`). |
 | `services/` | All network I/O. `apiClient` adds the Clerk session token, normalizes errors and parses JSON. |
 | `lib/` | Pure, unit-tested logic: money formatting and rounding, validation, AI response parsing, config. |
+| `types/` | Shared domain types (`Transaction`, `Summary`, `ReceiptScanResult`, …). |
 | `components/`, `styles/`, `constants/` | Reusable UI, styles, theme colors and the category list. |
 
 ### Design decisions
@@ -49,11 +50,11 @@ flowchart LR
 - **Structured output over text parsing.** Gemini is called with `responseMimeType: application/json` and a response schema. The parser still accepts `Key: value` text as a fallback and never throws.
 - **No secrets in source.** All configuration comes from `EXPO_PUBLIC_*` env vars. The intended production setup sends receipt images to a backend endpoint that holds the Gemini key. Calling Gemini directly from the app is a development-only fallback.
 - **Every API request is authenticated.** The client sends the Clerk session token as `Authorization: Bearer …` so the server can derive the user from a verified token instead of trusting a user id in the URL.
-- **One money convention.** Expenses are stored as negative amounts and rounded to cents in exactly one place (`lib/money.js`).
+- **One money convention.** Expenses are stored as negative amounts and rounded to cents in exactly one place (`lib/money.ts`).
 
 ## Tech stack
 
-React Native 0.79 · Expo SDK 53 · Expo Router · Clerk · Google Gemini 2.5 Flash · expo-image-picker / expo-file-system · Jest + React Native Testing Library · ESLint · GitHub Actions
+TypeScript (strict) · React Native 0.79 · Expo SDK 53 · Expo Router · Clerk · Google Gemini 2.5 Flash · expo-image-picker / expo-file-system · Jest + React Native Testing Library · ESLint · GitHub Actions
 
 ## Getting started
 
@@ -84,6 +85,7 @@ Scan the QR code with Expo Go, or press `a` / `i` to open an Android emulator or
 | `EXPO_PUBLIC_API_URL` | no | Transactions API base URL (defaults to the hosted instance) |
 | `EXPO_PUBLIC_RECEIPT_SCAN_URL` | one of these two | Backend endpoint that accepts `{ image, mimeType }` and returns `{ title, amount, type, category }` |
 | `EXPO_PUBLIC_GEMINI_API_KEY` | one of these two | **Local development only.** Lets the app call Gemini directly. |
+| `EXPO_PUBLIC_CURRENCY` | no | ISO 4217 currency code for display, e.g. `USD`, `EUR`, `ETB` (default `USD`) |
 
 > `EXPO_PUBLIC_*` values are bundled into the app, so never put a production secret in them.
 
@@ -104,22 +106,26 @@ All requests carry `Authorization: Bearer <Clerk session token>`.
 |---|---|
 | `npm start` | Start the Expo dev server |
 | `npm test` | Run the Jest test suite |
+| `npm run typecheck` | TypeScript type check (`tsc --noEmit`) |
 | `npm run test:coverage` | Tests with a coverage report |
 | `npm run lint` | ESLint (Expo config) |
 
-CI runs lint, tests and an Android production bundle on every push and pull request.
+CI runs the type check, lint, tests and an Android production bundle on every push and pull request.
+
+The tests cover the pure logic in `lib/`, the API client and receipt scanner, both hooks, the transaction form (validation, saving, receipt review) and the sign-up flow with email verification.
 
 ## Project structure
 
 ```
 app/
-  _layout.jsx            Clerk provider
+  _layout.tsx            Clerk provider
   (auth)/                sign-in, sign-up (+ email verification)
   (app)/                 dashboard, create/review transaction, receipt scanner
 components/              BalanceCard, TransactionItem, AuthInput, ...
 hooks/                   useTransactions, useReceipts
 services/                apiClient, transactions, receiptScanner
-lib/                     money, validation, receiptParser, format, config
+lib/                     money, validation, receiptParser, format, errors, config
+types/                   shared domain types
 constants/, styles/      categories, theme colors, StyleSheets
 ```
 
@@ -130,4 +136,4 @@ constants/, styles/      categories, theme colors, StyleSheets
 - [ ] Charts and monthly budgets per category
 - [ ] Edit existing transactions
 - [ ] Offline queue that syncs when back online
-- [ ] Migrate to TypeScript
+- [ ] Store amounts as integer cents end to end
