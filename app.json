@@ -1,11 +1,11 @@
 {
   "expo": {
-    "name": "aireceipt-scanner",
-    "slug": "aireceipt-scanner",
+    "name": "FinTracker",
+    "slug": "fintracker",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "aireceiptscanner",
+    "scheme": "fintracker",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "splash": {
@@ -30,7 +30,13 @@
     },
     "plugins": [
       "expo-router",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "FinTracker uses the camera to scan your receipts."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

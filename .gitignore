@@ -35,3 +35,15 @@ yarn-error.*
 
 # typescript
 *.tsbuildinfo
+
+# local env files (all of them, not only *.local)
+.env
+.env.*
+!.env.example
+
+# IDEs
+.idea/
+.vscode/
+
+# test output
+coverage/
