@@ -1,20 +1,29 @@
 import { useSignUp } from "@clerk/clerk-expo";
 import { useRouter } from "expo-router";
-import React, { useState } from "react";
-import {
-    View,
-    TextInput,
-    Text,
-    Alert,
-    TouchableOpacity,
-    ActivityIndicator,
-    KeyboardAvoidingView,
-    ScrollView,
-    Platform,
-} from "react-native";
+import { useState } from "react";
+import { Text, TouchableOpacity, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
-import { Ionicons } from "@expo/vector-icons";
-import { styles, COLORS } from "../../assets/style/auth.styles";
+import { AuthButton } from "../../components/AuthButton";
+import { AuthInput } from "../../components/AuthInput";
+import { clerkErrorMessage } from "../../lib/clerkErrors";
+import { isValidEmail } from "../../lib/validation";
+import { COLORS, styles } from "../../styles/auth.styles";
+
+const MIN_PASSWORD_LENGTH = 8;
+
+function validate({ emailAddress, password, confirmPassword }) {
+    const errors = {};
+    if (!emailAddress) errors.email = "Email is required";
+    else if (!isValidEmail(emailAddress)) errors.email = "Email is invalid";
+
+    if (!password) errors.password = "Password is required";
+    else if (password.length < MIN_PASSWORD_LENGTH) {
+        errors.password = `Password must be at least ${MIN_PASSWORD_LENGTH} characters`;
+    }
+
+    if (password !== confirmPassword) errors.confirmPassword = "Passwords do not match";
+    return errors;
+}
 
 export default function SignUpScreen() {
     const { isLoaded, signUp, setActive } = useSignUp();
@@ -23,187 +32,135 @@ export default function SignUpScreen() {
     const [emailAddress, setEmailAddress] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
+    const [errors, setErrors] = useState({});
     const [loading, setLoading] = useState(false);
 
-    const [errors, setErrors] = useState({});
-    const [isPasswordVisible, setPasswordVisible] = useState(false);
-    const [isConfirmPasswordVisible, setConfirmPasswordVisible] = useState(false);
+    // Clerk emails a one-time code; we collect it on a second step.
+    const [pendingVerification, setPendingVerification] = useState(false);
+    const [code, setCode] = useState("");
 
-    const validate = () => {
-        const newErrors = {};
-        if (!emailAddress) newErrors.email = "Email is required";
-        else if (!/\S+@\S+\.\S+/.test(emailAddress))
-            newErrors.email = "Email is invalid";
-
-        if (!password) newErrors.password = "Password is required";
-        else if (password.length < 8)
-            newErrors.password = "Password must be at least 8 characters";
-
-        if (password !== confirmPassword)
-            newErrors.confirmPassword = "Passwords do not match";
-
-        setErrors(newErrors);
-        return Object.keys(newErrors).length === 0;
+    const finish = async (result) => {
+        await setActive({ session: result.createdSessionId });
+        router.replace("/");
     };
 
     const onSignUpPress = async () => {
-        if (!validate()) return;
         if (!isLoaded) return;
+        const nextErrors = validate({ emailAddress: emailAddress.trim(), password, confirmPassword });
+        setErrors(nextErrors);
+        if (Object.keys(nextErrors).length > 0) return;
+
         setLoading(true);
-
         try {
-            const result = await signUp.create({ emailAddress, password });
-
+            const result = await signUp.create({ emailAddress: emailAddress.trim(), password });
             if (result.status === "complete") {
-                await setActive({ session: result.createdSessionId });
-                router.replace("/");
+                await finish(result);
+                return;
+            }
+            await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
+            setPendingVerification(true);
+        } catch (err) {
+            setErrors({ form: clerkErrorMessage(err) });
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const onVerifyPress = async () => {
+        if (!isLoaded) return;
+        if (!code.trim()) {
+            setErrors({ code: "Enter the code we emailed you" });
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const result = await signUp.attemptEmailAddressVerification({ code: code.trim() });
+            if (result.status === "complete") {
+                await finish(result);
+            } else {
+                setErrors({ code: "Verification isn't complete yet. Please try again." });
             }
         } catch (err) {
-            Alert.alert(
-                "Sign-up Error",
-                err.errors?.[0]?.longMessage || "Something went wrong."
-            );
+            setErrors({ code: clerkErrorMessage(err) });
         } finally {
             setLoading(false);
         }
     };
 
     return (
-        <KeyboardAvoidingView
-            style={{ flex: 1, backgroundColor: COLORS.background }}
-            behavior={Platform.OS === "ios" ? "padding" : undefined}
+        <KeyboardAwareScrollView
+            style={{ backgroundColor: COLORS.background }}
+            contentContainerStyle={{ flexGrow: 1 }}
+            keyboardShouldPersistTaps="handled"
         >
-            <KeyboardAwareScrollView
-                contentContainerStyle={{ flexGrow: 1, padding: 20 }}
-                keyboardShouldPersistTaps="handled"
-            >
-                <View style={styles.container}>
-                    <View style={styles.header}>
-                        <Text style={styles.title}>Create Account</Text>
-                        <Text style={styles.subtitle}>Let's get you started</Text>
-                    </View>
-
-                    {/* Email Input */}
-                    <View style={styles.inputContainer}>
-                        <View style={styles.inputWrapper}>
-                            <Ionicons
-                                name="mail-outline"
-                                size={22}
-                                color={COLORS.secondary}
-                                style={styles.inputIcon}
-                            />
-                            <TextInput
-                                autoCapitalize="none"
-                                value={emailAddress}
-                                placeholder="Email Address"
-                                onChangeText={(text) => {
-                                    setEmailAddress(text);
-                                    if (errors.email) validate();
-                                }}
-                                style={styles.input}
-                                keyboardType="email-address"
-                                blurOnSubmit={false}
-                            />
+            <View style={styles.container}>
+                {pendingVerification ? (
+                    <>
+                        <View style={styles.header}>
+                            <Text style={styles.title}>Verify your email</Text>
+                            <Text style={styles.subtitle}>We sent a code to {emailAddress.trim()}</Text>
                         </View>
-                        {errors.email && <Text style={styles.errorText}>{errors.email}</Text>}
-                    </View>
-
-                    {/* Password Input */}
-                    <View style={styles.inputContainer}>
-                        <View style={styles.inputWrapper}>
-                            <Ionicons
-                                name="lock-closed-outline"
-                                size={22}
-                                color={COLORS.secondary}
-                                style={styles.inputIcon}
-                            />
-                            <TextInput
-                                value={password}
-                                placeholder="Password"
-                                secureTextEntry={!isPasswordVisible}
-                                onChangeText={(text) => {
-                                    setPassword(text);
-                                    if (errors.password) validate();
-                                }}
-                                style={styles.input}
-                            />
-                            <TouchableOpacity
-                                onPress={() => setPasswordVisible(!isPasswordVisible)}
-                                style={styles.passwordVisibilityIcon}
-                            >
-                                <Ionicons
-                                    name={isPasswordVisible ? "eye-off-outline" : "eye-outline"}
-                                    size={22}
-                                    color={COLORS.secondary}
-                                />
-                            </TouchableOpacity>
+                        <AuthInput
+                            icon="key-outline"
+                            placeholder="Verification code"
+                            value={code}
+                            onChangeText={setCode}
+                            keyboardType="number-pad"
+                            autoComplete="one-time-code"
+                            textContentType="oneTimeCode"
+                            error={errors.code}
+                        />
+                        <AuthButton label="Verify" loading={loading} onPress={onVerifyPress} />
+                    </>
+                ) : (
+                    <>
+                        <View style={styles.header}>
+                            <Text style={styles.title}>Create Account</Text>
+                            <Text style={styles.subtitle}>Let&apos;s get you started</Text>
                         </View>
-                        {errors.password && (
-                            <Text style={styles.errorText}>{errors.password}</Text>
-                        )}
-                    </View>
+                        <AuthInput
+                            icon="mail-outline"
+                            placeholder="Email Address"
+                            value={emailAddress}
+                            onChangeText={setEmailAddress}
+                            autoCapitalize="none"
+                            autoComplete="email"
+                            keyboardType="email-address"
+                            textContentType="emailAddress"
+                            error={errors.email}
+                        />
+                        <AuthInput
+                            icon="lock-closed-outline"
+                            placeholder="Password"
+                            value={password}
+                            onChangeText={setPassword}
+                            secure
+                            autoComplete="new-password"
+                            textContentType="newPassword"
+                            error={errors.password}
+                        />
+                        <AuthInput
+                            icon="shield-checkmark-outline"
+                            placeholder="Confirm Password"
+                            value={confirmPassword}
+                            onChangeText={setConfirmPassword}
+                            secure
+                            autoComplete="new-password"
+                            textContentType="newPassword"
+                            error={errors.confirmPassword || errors.form}
+                        />
+                        <AuthButton label="Create Account" loading={loading} onPress={onSignUpPress} />
+                    </>
+                )}
 
-                    {/* Confirm Password Input */}
-                    <View style={styles.inputContainer}>
-                        <View style={styles.inputWrapper}>
-                            <Ionicons
-                                name="shield-checkmark-outline"
-                                size={22}
-                                color={COLORS.secondary}
-                                style={styles.inputIcon}
-                            />
-                            <TextInput
-                                value={confirmPassword}
-                                placeholder="Confirm Password"
-                                secureTextEntry={!isConfirmPasswordVisible}
-                                onChangeText={(text) => {
-                                    setConfirmPassword(text);
-                                    if (errors.confirmPassword) validate();
-                                }}
-                                style={styles.input}
-                            />
-                            <TouchableOpacity
-                                onPress={() =>
-                                    setConfirmPasswordVisible(!isConfirmPasswordVisible)
-                                }
-                                style={styles.passwordVisibilityIcon}
-                            >
-                                <Ionicons
-                                    name={
-                                        isConfirmPasswordVisible ? "eye-off-outline" : "eye-outline"
-                                    }
-                                    size={22}
-                                    color={COLORS.secondary}
-                                />
-                            </TouchableOpacity>
-                        </View>
-                        {errors.confirmPassword && (
-                            <Text style={styles.errorText}>{errors.confirmPassword}</Text>
-                        )}
-                    </View>
-
-                    {/* Sign Up Button */}
-                    <TouchableOpacity
-                        style={[styles.button, loading && styles.buttonDisabled]}
-                        onPress={onSignUpPress}
-                        disabled={loading}
-                    >
-                        {loading ? (
-                            <ActivityIndicator size="small" color={COLORS.white} />
-                        ) : (
-                            <Text style={styles.buttonText}>Create Account</Text>
-                        )}
+                <View style={styles.footerContainer}>
+                    <Text style={styles.footerText}>Already have an account?</Text>
+                    <TouchableOpacity onPress={() => router.replace("/sign-in")} accessibilityRole="link">
+                        <Text style={styles.linkText}>Sign In</Text>
                     </TouchableOpacity>
-
-                    {/* Footer Navigation */}
-                    <View style={styles.footerContainer}>
-                        <Text style={styles.footerText}>Already have an account?</Text>
-                        <TouchableOpacity onPress={() => router.push("/sign-in")}>
-                            <Text style={styles.linkText}>Sign In</Text>
-                        </TouchableOpacity>
-                    </View>
                 </View>
-            </KeyboardAwareScrollView>
-        </KeyboardAvoidingView>
+            </View>
+        </KeyboardAwareScrollView>
     );
 }

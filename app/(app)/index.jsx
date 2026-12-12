@@ -1,93 +1,123 @@
-import { SignedIn, SignedOut, useUser } from "@clerk/clerk-expo";
-import { Link, useRouter } from "expo-router";
-import { Text,Alert, View, Image, TouchableOpacity, FlatList, RefreshControl } from "react-native";
-import { SignOutButton } from "../../components/SignedOut";
-import { useTransactions } from "../../hooks/useTransactions";
-import { useEffect, useState } from "react";
-import { styles } from "../../assets/style/home.styles";
-import PageLoader from "../../components/PageLoader";
-import icons from "../../assets/images/icons.png";
+import { useUser } from "@clerk/clerk-expo";
 import { Ionicons } from "@expo/vector-icons";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useState } from "react";
+import { Alert, FlatList, Image, RefreshControl, Text, TouchableOpacity, View } from "react-native";
+import logo from "../../assets/images/icons.png";
 import { BalanceCard } from "../../components/BalanceCard";
-import {TransactionItem} from "../../components/TransactionItem";
-import NoTransactionsFound from "../../components/NoTransactionsFound"
+import NoTransactionsFound from "../../components/NoTransactionsFound";
+import PageLoader from "../../components/PageLoader";
+import { SignOutButton } from "../../components/SignOutButton";
+import { TransactionItem } from "../../components/TransactionItem";
+import { useTransactions } from "../../hooks/useTransactions";
+import { styles } from "../../styles/home.styles";
 
-export default function Page() {
+function displayName(user) {
+    return user?.firstName || user?.primaryEmailAddress?.emailAddress?.split("@")[0] || "";
+}
+
+export default function HomeScreen() {
     const { user } = useUser();
     const router = useRouter();
-    const [refreshing, setRefreshing] = useState(false)
+    const [refreshing, setRefreshing] = useState(false);
+    const { transactions, summary, isLoading, error, loadData, removeTransaction } = useTransactions(user?.id);
 
-    const { transactions, summary, isLoading, loadData, deleteTransaction } = useTransactions(user?.id);
-
-    const onRefresh = async () => {
-        setRefreshing(true);
-        await loadData();
-        setRefreshing(false);
-    };
-
-    useEffect(() => {
-        if (user) {
+    // Refetch whenever the screen comes back into focus, e.g. after adding a transaction.
+    useFocusEffect(
+        useCallback(() => {
             loadData();
+        }, [loadData])
+    );
+
+    const onRefresh = useCallback(async () => {
+        setRefreshing(true);
+        try {
+            await loadData();
+        } finally {
+            setRefreshing(false);
         }
-    }, [user]);
+    }, [loadData]);
 
-    const handleDelete = (id) => {
-        Alert.alert("delete Transaction", "are you sure want to delete this transaction?", [
-            { text: "cancel", style: "cancel" },
-            { text: "Delete", style: "destructive", onPress: () => deleteTransaction(id) },
-        ]);
-    };
+    const handleDelete = useCallback(
+        (id) => {
+            Alert.alert("Delete transaction", "Are you sure you want to delete this transaction?", [
+                { text: "Cancel", style: "cancel" },
+                {
+                    text: "Delete",
+                    style: "destructive",
+                    onPress: async () => {
+                        try {
+                            await removeTransaction(id);
+                        } catch (err) {
+                            Alert.alert("Could not delete", err.message);
+                        }
+                    },
+                },
+            ]);
+        },
+        [removeTransaction]
+    );
 
-    if (isLoading && !refreshing) {
-        return <PageLoader />;
-    }
+    const renderItem = useCallback(
+        ({ item }) => <TransactionItem item={item} onDelete={handleDelete} />,
+        [handleDelete]
+    );
+
+    if (isLoading) return <PageLoader />;
 
     return (
         <View style={styles.container}>
             <View style={styles.content}>
                 <View style={styles.header}>
                     <View style={styles.headerLeft}>
-                        <Image
-                            source={icons}
-                            style={styles.headerLogo}
-                        />
+                        <Image source={logo} style={styles.headerLogo} />
                         <View style={styles.welcomeContainer}>
-                            <Text style={styles.welcomeText}>
-                                Welcome
-                            </Text>
-                            <Text style={styles.usernameText}>
-                                {user?.emailAddresses[0]?.emailAddress.split("@")[0]}
-                            </Text>
+                            <Text style={styles.welcomeText}>Welcome</Text>
+                            <Text style={styles.usernameText}>{displayName(user)}</Text>
                         </View>
                     </View>
                     <View style={styles.headerContainer}>
                         <SignOutButton />
-
                         <View style={styles.rowButtons}>
-                            <TouchableOpacity style={styles.button} onPress={() => router.push("/create")}>
+                            <TouchableOpacity
+                                style={styles.button}
+                                onPress={() => router.push("/create")}
+                                accessibilityRole="button"
+                                accessibilityLabel="Add transaction"
+                            >
                                 <Ionicons name="add" size={20} color="#FFF" />
                             </TouchableOpacity>
-
-                            <TouchableOpacity style={styles.button} onPress={() => router.push("/AiRecipt")}>
-                                <Ionicons name="scan" size={20} />
+                            <TouchableOpacity
+                                style={styles.button}
+                                onPress={() => router.push("/scan")}
+                                accessibilityRole="button"
+                                accessibilityLabel="Scan a receipt"
+                            >
+                                <Ionicons name="scan" size={20} color="#FFF" />
                                 <Text style={styles.addButtonText}>Scanner</Text>
                             </TouchableOpacity>
                         </View>
                     </View>
-
                 </View>
                 <BalanceCard summary={summary} />
             </View>
+
+            {error ? (
+                <View style={styles.errorBanner}>
+                    <Text style={styles.errorBannerText}>{error}</Text>
+                    <TouchableOpacity onPress={onRefresh} accessibilityRole="button">
+                        <Text style={styles.errorBannerAction}>Retry</Text>
+                    </TouchableOpacity>
+                </View>
+            ) : null}
 
             <FlatList
                 style={styles.transactionsList}
                 contentContainerStyle={styles.transactionsListContent}
                 data={transactions}
-                keyExtractor={(item) => item.id.toString()}
-                renderItem={({ item }) => (
-                    <TransactionItem item={item} onDelete={handleDelete} />
-                )}
-                ListEmptyComponent={<NoTransactionsFound />}
+                keyExtractor={(item) => String(item.id)}
+                renderItem={renderItem}
+                ListEmptyComponent={error ? null : <NoTransactionsFound />}
                 showsVerticalScrollIndicator={false}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             />
