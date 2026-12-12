@@ -1,7 +1,7 @@
 import * as client from "../apiClient";
 import { fetchSummary, fetchTransactions, normalizeSummary } from "../transactions";
 
-jest.mock("../apiClient", () => ({ apiRequest: jest.fn() }));
+jest.mock("../apiClient", () => ({ ...jest.requireActual("../apiClient"), apiRequest: jest.fn() }));
 
 const apiRequest = jest.mocked(client.apiRequest);
 
@@ -30,6 +30,16 @@ describe("transaction endpoints", () => {
     it("returns an empty list when the API sends something unexpected", async () => {
         apiRequest.mockResolvedValue({ unexpected: true });
         await expect(fetchTransactions("u1")).resolves.toEqual([]);
+    });
+
+    it("treats a 404 (no transactions yet) as an empty list", async () => {
+        apiRequest.mockRejectedValue(new client.ApiError("No transactions found for this user", 404));
+        await expect(fetchTransactions("u1")).resolves.toEqual([]);
+    });
+
+    it("still surfaces other errors", async () => {
+        apiRequest.mockRejectedValue(new client.ApiError("Authentication required", 401));
+        await expect(fetchTransactions("u1")).rejects.toThrow("Authentication required");
     });
 
     it("normalises the summary response", async () => {

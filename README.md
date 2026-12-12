@@ -30,8 +30,8 @@ flowchart LR
         Hooks --> Services["Services<br/>apiClient, transactions, receiptScanner"]
         Screens --> Lib["lib/<br/>money, validation, receiptParser"]
     end
-    Services -- "Bearer token" --> API["Transactions REST API<br/>(hosted on Render)"]
-    Services -- "image" --> Scan["Receipt scan endpoint"] --> Gemini["Google Gemini"]
+    Services -- "Bearer token" --> API["FinTracker API<br/>Express + Postgres on Render"]
+    API --> Gemini["Google Gemini"]
     Screens <--> Clerk["Clerk auth"]
 ```
 
@@ -62,7 +62,7 @@ TypeScript (strict) · React Native 0.79 · Expo SDK 53 · Expo Router · Clerk 
 
 - Node.js 20+
 - A [Clerk](https://dashboard.clerk.com) application with email + password sign-in
-- The transactions API running somewhere, or the hosted instance
+- The [FinTracker API](https://github.com/AbenezerYBekele/AiReceiptScanner) running locally, or the hosted instance
 - A Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) or a receipt scan endpoint
 
 ### Setup
@@ -89,6 +89,10 @@ Scan the QR code with Expo Go, or press `a` / `i` to open an Android emulator or
 
 > `EXPO_PUBLIC_*` values are bundled into the app, so never put a production secret in them.
 
+### Backend
+
+The REST API is in **[AbenezerYBekele/AiReceiptScanner](https://github.com/AbenezerYBekele/AiReceiptScanner)** (Express, Neon Postgres, Clerk, Gemini). It verifies the Clerk token on every request and scopes every query to that user.
+
 ### Backend API contract
 
 | Method | Path | Body / response |
@@ -97,6 +101,7 @@ Scan the QR code with Expo Go, or press `a` / `i` to open an Android emulator or
 | `GET` | `/transactions/summary/:userId` | `{ balance, income, expenses }` |
 | `POST` | `/transactions` | `{ user_id, title, amount, category, type }` |
 | `DELETE` | `/transactions/:id` | – |
+| `POST` | `/receipts/scan` | `{ image, mimeType }` → `{ title, amount, type, category }` |
 
 All requests carry `Authorization: Bearer <Clerk session token>`.
 
@@ -131,8 +136,6 @@ constants/, styles/      categories, theme colors, StyleSheets
 
 ## Roadmap
 
-- [ ] Server-side Clerk token verification on every endpoint, deriving `user_id` from the token
-- [ ] Move the Gemini call fully into the backend
 - [ ] Charts and monthly budgets per category
 - [ ] Edit existing transactions
 - [ ] Offline queue that syncs when back online
