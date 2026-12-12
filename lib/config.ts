@@ -7,4 +7,6 @@ export const config = {
     apiUrl: (process.env.EXPO_PUBLIC_API_URL ?? "https://aireceiptscanner.onrender.com").replace(/\/+$/, ""),
     receiptScanUrl: process.env.EXPO_PUBLIC_RECEIPT_SCAN_URL ?? "",
     geminiApiKey: process.env.EXPO_PUBLIC_GEMINI_API_KEY ?? "",
+    /** ISO 4217 code used to display amounts, e.g. USD, EUR, ETB. */
+    currency: process.env.EXPO_PUBLIC_CURRENCY ?? "USD",
 };

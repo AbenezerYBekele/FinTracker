@@ -5,11 +5,12 @@ import { useCallback, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, Image, Text, TouchableOpacity, View } from "react-native";
 import { COLORS } from "../../constants/colors";
 import { formatDate } from "../../lib/format";
-import { readReceiptAsBase64, useReceipts } from "../../hooks/useReceipts";
+import { readReceiptAsBase64, type SavedReceipt, useReceipts } from "../../hooks/useReceipts";
+import { errorMessage } from "../../lib/errors";
 import { scanReceipt } from "../../services/receiptScanner";
 import { styles } from "../../styles/scan.styles";
 
-function EmptyState({ onScan }) {
+function EmptyState({ onScan }: { onScan: () => void }) {
     return (
         <View style={styles.emptyState}>
             <Ionicons name="camera-outline" size={56} color={COLORS.textLight} />
@@ -30,18 +31,18 @@ export default function ScanReceiptScreen() {
     const router = useRouter();
     const { getToken } = useAuth();
     const { receipts, captureReceipt, removeReceipt, clearReceipts } = useReceipts();
-    const [scanningId, setScanningId] = useState(null);
+    const [scanningId, setScanningId] = useState<string | null>(null);
 
     const handleCapture = useCallback(async () => {
         try {
             await captureReceipt();
         } catch (err) {
-            Alert.alert("Camera", err.message);
+            Alert.alert("Camera", errorMessage(err));
         }
     }, [captureReceipt]);
 
     const handleExtract = useCallback(
-        async (receipt) => {
+        async (receipt: SavedReceipt) => {
             setScanningId(receipt.id);
             try {
                 const base64 = await readReceiptAsBase64(receipt.uri);
@@ -58,7 +59,7 @@ export default function ScanReceiptScreen() {
                     },
                 });
             } catch (err) {
-                Alert.alert("Could not read receipt", err.message);
+                Alert.alert("Could not read receipt", errorMessage(err));
             } finally {
                 setScanningId(null);
             }
@@ -67,7 +68,7 @@ export default function ScanReceiptScreen() {
     );
 
     const confirmRemove = useCallback(
-        (id) => {
+        (id: string) => {
             Alert.alert("Delete photo", "Remove this receipt photo from your device?", [
                 { text: "Cancel", style: "cancel" },
                 { text: "Delete", style: "destructive", onPress: () => removeReceipt(id) },
@@ -83,7 +84,7 @@ export default function ScanReceiptScreen() {
         ]);
     }, [clearReceipts]);
 
-    const renderReceipt = ({ item }) => {
+    const renderReceipt = ({ item }: { item: SavedReceipt }) => {
         const isScanning = scanningId === item.id;
         return (
             <View style={styles.card}>

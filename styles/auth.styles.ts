@@ -1,16 +1,5 @@
-import { StyleSheet } from 'react-native';
-
-export const COLORS = {
-    primary: '#007BFF',
-    secondary: '#6C757D',
-    background: '#F8F9FA',
-    text: '#343A40',
-    textLight: '#6C757D',
-    white: '#FFFFFF',
-    error: '#DC3545',
-    success: '#28A745',
-    border: '#CED4DA',
-};
+import { StyleSheet } from "react-native";
+import { COLORS } from "../constants/colors";
 
 export const styles = StyleSheet.create({
     container: {
@@ -64,7 +53,7 @@ export const styles = StyleSheet.create({
         shadowRadius: 4,
     },
     errorText: {
-        color: COLORS.error,
+        color: COLORS.expense,
         fontSize: 12,
         marginTop: 6,
         marginLeft: 4,
@@ -89,7 +78,7 @@ export const styles = StyleSheet.create({
         elevation: 5,
     },
     buttonDisabled: {
-        backgroundColor: COLORS.secondary,
+        backgroundColor: COLORS.textLight,
         elevation: 0,
         shadowOpacity: 0,
     },

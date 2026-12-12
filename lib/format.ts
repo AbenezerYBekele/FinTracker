@@ -1,17 +1,14 @@
 /**
- * Formats an ISO date string as e.g. "May 20, 2025".
+ * Formats an ISO date string as e.g. "May 20, 2025" in the device locale.
  * Returns an empty string for missing or invalid input.
- *
- * @param {string | null | undefined} dateString e.g. "2025-05-20T10:00:00.000Z"
- * @returns {string}
  */
-export function formatDate(dateString) {
+export function formatDate(dateString: string | null | undefined, locale?: string): string {
     if (!dateString) return "";
 
     const date = new Date(dateString);
     if (Number.isNaN(date.getTime())) return "";
 
-    return date.toLocaleDateString("en-US", {
+    return date.toLocaleDateString(locale, {
         year: "numeric",
         month: "long",
         day: "numeric",

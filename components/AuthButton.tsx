@@ -1,7 +1,14 @@
 import { ActivityIndicator, Text, TouchableOpacity } from "react-native";
-import { COLORS, styles } from "../styles/auth.styles";
+import { COLORS } from "../constants/colors";
+import { styles } from "../styles/auth.styles";
 
-export function AuthButton({ label, loading, onPress }) {
+interface AuthButtonProps {
+    label: string;
+    loading: boolean;
+    onPress: () => void;
+}
+
+export function AuthButton({ label, loading, onPress }: AuthButtonProps) {
     return (
         <TouchableOpacity
             style={[styles.button, loading && styles.buttonDisabled]}

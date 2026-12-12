@@ -6,8 +6,14 @@ import { COLORS } from "../constants/colors";
 import { formatDate } from "../lib/format";
 import { formatCurrency } from "../lib/money";
 import { styles } from "../styles/home.styles";
+import type { Transaction } from "../types/models";
 
-function TransactionItemComponent({ item, onDelete }) {
+interface TransactionItemProps {
+    item: Transaction;
+    onDelete: (id: Transaction["id"]) => void;
+}
+
+function TransactionItemComponent({ item, onDelete }: TransactionItemProps) {
     const isIncome = item.type === "income";
     const color = isIncome ? COLORS.income : COLORS.expense;
     const displayDate = formatDate(item.timestamp || item.created_at);

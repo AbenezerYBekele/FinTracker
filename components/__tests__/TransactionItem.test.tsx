@@ -1,8 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import type { Transaction } from "../../types/models";
 import { TransactionItem } from "../TransactionItem";
 
-const expense = {
+const expense: Transaction = {
     id: 7,
+    user_id: "user_1",
     title: "Groceries",
     amount: "-42.1",
     type: "expense",

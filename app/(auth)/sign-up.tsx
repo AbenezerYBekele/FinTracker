@@ -5,14 +5,23 @@ import { Text, TouchableOpacity, View } from "react-native";
 import { KeyboardAwareScrollView } from "react-native-keyboard-aware-scroll-view";
 import { AuthButton } from "../../components/AuthButton";
 import { AuthInput } from "../../components/AuthInput";
-import { clerkErrorMessage } from "../../lib/clerkErrors";
+import { COLORS } from "../../constants/colors";
+import { errorMessage } from "../../lib/errors";
 import { isValidEmail } from "../../lib/validation";
-import { COLORS, styles } from "../../styles/auth.styles";
+import { styles } from "../../styles/auth.styles";
 
 const MIN_PASSWORD_LENGTH = 8;
 
-function validate({ emailAddress, password, confirmPassword }) {
-    const errors = {};
+type SignUpErrors = Partial<Record<"email" | "password" | "confirmPassword" | "code" | "form", string>>;
+
+interface SignUpFields {
+    emailAddress: string;
+    password: string;
+    confirmPassword: string;
+}
+
+function validate({ emailAddress, password, confirmPassword }: SignUpFields): SignUpErrors {
+    const errors: SignUpErrors = {};
     if (!emailAddress) errors.email = "Email is required";
     else if (!isValidEmail(emailAddress)) errors.email = "Email is invalid";
 
@@ -32,15 +41,15 @@ export default function SignUpScreen() {
     const [emailAddress, setEmailAddress] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
-    const [errors, setErrors] = useState({});
+    const [errors, setErrors] = useState<SignUpErrors>({});
     const [loading, setLoading] = useState(false);
 
     // Clerk emails a one-time code; we collect it on a second step.
     const [pendingVerification, setPendingVerification] = useState(false);
     const [code, setCode] = useState("");
 
-    const finish = async (result) => {
-        await setActive({ session: result.createdSessionId });
+    const finish = async (result: { createdSessionId: string | null }) => {
+        await setActive?.({ session: result.createdSessionId });
         router.replace("/");
     };
 
@@ -60,7 +69,7 @@ export default function SignUpScreen() {
             await signUp.prepareEmailAddressVerification({ strategy: "email_code" });
             setPendingVerification(true);
         } catch (err) {
-            setErrors({ form: clerkErrorMessage(err) });
+            setErrors({ form: errorMessage(err) });
         } finally {
             setLoading(false);
         }
@@ -82,7 +91,7 @@ export default function SignUpScreen() {
                 setErrors({ code: "Verification isn't complete yet. Please try again." });
             }
         } catch (err) {
-            setErrors({ code: clerkErrorMessage(err) });
+            setErrors({ code: errorMessage(err) });
         } finally {
             setLoading(false);
         }

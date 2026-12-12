@@ -10,9 +10,13 @@ import PageLoader from "../../components/PageLoader";
 import { SignOutButton } from "../../components/SignOutButton";
 import { TransactionItem } from "../../components/TransactionItem";
 import { useTransactions } from "../../hooks/useTransactions";
+import { errorMessage } from "../../lib/errors";
 import { styles } from "../../styles/home.styles";
+import type { Transaction } from "../../types/models";
 
-function displayName(user) {
+type ClerkUser = ReturnType<typeof useUser>["user"];
+
+function displayName(user: ClerkUser): string {
     return user?.firstName || user?.primaryEmailAddress?.emailAddress?.split("@")[0] || "";
 }
 
@@ -39,7 +43,7 @@ export default function HomeScreen() {
     }, [loadData]);
 
     const handleDelete = useCallback(
-        (id) => {
+        (id: Transaction["id"]) => {
             Alert.alert("Delete transaction", "Are you sure you want to delete this transaction?", [
                 { text: "Cancel", style: "cancel" },
                 {
@@ -49,7 +53,7 @@ export default function HomeScreen() {
                         try {
                             await removeTransaction(id);
                         } catch (err) {
-                            Alert.alert("Could not delete", err.message);
+                            Alert.alert("Could not delete", errorMessage(err));
                         }
                     },
                 },
@@ -59,7 +63,7 @@ export default function HomeScreen() {
     );
 
     const renderItem = useCallback(
-        ({ item }) => <TransactionItem item={item} onDelete={handleDelete} />,
+        ({ item }: { item: Transaction }) => <TransactionItem item={item} onDelete={handleDelete} />,
         [handleDelete]
     );
 

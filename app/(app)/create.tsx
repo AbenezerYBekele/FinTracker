@@ -3,12 +3,27 @@ import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
-import { CATEGORIES } from "../../constants/categories";
+import { CATEGORIES, type IconName, isCategoryId } from "../../constants/categories";
 import { COLORS } from "../../constants/colors";
 import { parseAmount, toSignedAmount } from "../../lib/money";
+import { errorMessage } from "../../lib/errors";
 import { validateTransaction } from "../../lib/validation";
 import { createTransaction } from "../../services/transactions";
 import { styles } from "../../styles/create.styles";
+import type { CategoryId, TransactionType } from "../../types/models";
+
+type ReviewParams = {
+    source?: string;
+    title?: string;
+    amount?: string;
+    type?: string;
+    category?: string;
+};
+
+const TYPE_OPTIONS: { value: TransactionType; label: string; icon: IconName; colorKey: "expense" | "income" }[] = [
+    { value: "expense", label: "Expense", icon: "arrow-down-circle", colorKey: "expense" },
+    { value: "income", label: "Income", icon: "arrow-up-circle", colorKey: "income" },
+];
 
 /**
  * Add a transaction by hand, or review one pre-filled from a scanned receipt
@@ -19,13 +34,15 @@ export default function CreateTransactionScreen() {
     const router = useRouter();
     const { user } = useUser();
     const { getToken } = useAuth();
-    const params = useLocalSearchParams();
+    const params = useLocalSearchParams<ReviewParams>();
     const isReview = params.source === "receipt";
 
     const [title, setTitle] = useState(params.title ?? "");
     const [amount, setAmount] = useState(params.amount ?? "");
-    const [category, setCategory] = useState(params.category ?? "");
-    const [type, setType] = useState(params.type === "income" ? "income" : "expense");
+    const [category, setCategory] = useState<CategoryId | "">(
+        isCategoryId(params.category) ? params.category : ""
+    );
+    const [type, setType] = useState<TransactionType>(params.type === "income" ? "income" : "expense");
     const [isSaving, setIsSaving] = useState(false);
 
     const goHome = () => (router.canDismiss() ? router.dismissAll() : router.replace("/"));
@@ -33,8 +50,8 @@ export default function CreateTransactionScreen() {
     const handleSave = async () => {
         const errors = validateTransaction({ title, amount, category, type });
         const firstError = Object.values(errors)[0];
-        if (firstError) {
-            Alert.alert("Check your transaction", firstError);
+        if (firstError || !user || !category) {
+            Alert.alert("Check your transaction", firstError ?? "Please complete the form");
             return;
         }
 
@@ -52,7 +69,7 @@ export default function CreateTransactionScreen() {
             );
             goHome();
         } catch (err) {
-            Alert.alert("Could not save", err.message);
+            Alert.alert("Could not save", errorMessage(err));
         } finally {
             setIsSaving(false);
         }
@@ -93,10 +110,7 @@ export default function CreateTransactionScreen() {
 
                 <View style={styles.card}>
                     <View style={styles.typeSelector}>
-                        {[
-                            { value: "expense", label: "Expense", icon: "arrow-down-circle", color: COLORS.expense },
-                            { value: "income", label: "Income", icon: "arrow-up-circle", color: COLORS.income },
-                        ].map((option) => {
+                        {TYPE_OPTIONS.map((option) => {
                             const active = type === option.value;
                             return (
                                 <TouchableOpacity
@@ -109,7 +123,7 @@ export default function CreateTransactionScreen() {
                                     <Ionicons
                                         name={option.icon}
                                         size={22}
-                                        color={active ? COLORS.white : option.color}
+                                        color={active ? COLORS.white : COLORS[option.colorKey]}
                                         style={styles.typeIcon}
                                     />
                                     <Text style={[styles.typeButtonText, active && styles.typeButtonTextActive]}>
