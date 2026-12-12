@@ -1,5 +1,5 @@
 import type { NewTransaction, Summary, TokenProvider, Transaction } from "../types/models";
-import { apiRequest } from "./apiClient";
+import { ApiError, apiRequest } from "./apiClient";
 
 const toNumber = (value: unknown): number => {
     const number = Number(value);
@@ -26,8 +26,14 @@ export function normalizeSummary(data: RawSummary | null | undefined): Summary {
 }
 
 export async function fetchTransactions(userId: string, getToken?: TokenProvider): Promise<Transaction[]> {
-    const data = await apiRequest<unknown>(`/transactions/${encodeURIComponent(userId)}`, { getToken });
-    return Array.isArray(data) ? (data as Transaction[]) : [];
+    try {
+        const data = await apiRequest<unknown>(`/transactions/${encodeURIComponent(userId)}`, { getToken });
+        return Array.isArray(data) ? (data as Transaction[]) : [];
+    } catch (err) {
+        // Older API versions answer 404 when a user has no transactions yet.
+        if (err instanceof ApiError && err.status === 404) return [];
+        throw err;
+    }
 }
 
 export async function fetchSummary(userId: string, getToken?: TokenProvider): Promise<Summary> {
