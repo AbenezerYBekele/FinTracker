@@ -91,7 +91,7 @@ Scan the QR code with Expo Go, or press `a` / `i` to open an Android emulator or
 
 ### Backend
 
-The REST API is in **[AbenezerYBekele/AiReceiptScanner](https://github.com/AbenezerYBekele/AiReceiptScanner)** (Express, Neon Postgres, Clerk, Gemini). It verifies the Clerk token on every request and scopes every query to that user.
+The REST API is in **[AbenezerYBekele/FinTrackerBackend](https://github.com/AbenezerYBekele/FinTrackerBackend)** (Express, Neon Postgres, Clerk, Gemini). It verifies the Clerk token on every request and scopes every query to that user.
 
 ### Backend API contract
 
